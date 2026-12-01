@@ -440,9 +440,16 @@ Además, `df -h` no sirve para ver el espacio libre de `local-lvm`. `df -h` solo
 
 Aunque `local` y `backup-lab` son dos entradas, están en el mismo volumen (`pve/root`), así que comparten el espacio libre: lo que ocupe uno se lo quita al otro. Y los tres están en el mismo disco.
 
-En `local` he abierto la opción de subir una ISO para ver que se puede (no la he vuelto a subir). En `local-lvm` no sale, porque no admite ISOs.
+**Subir una ISO:** primero abrí en `local` la opción de subir una ISO para ver que estaba, y luego la subí de verdad para comprobar que funciona. Usé la misma ISO de Proxmox que ya tenía descargada (`proxmox-ve_9.2-1.iso`, 1,59 GiB). La tarea terminó con `TASK OK` y la ISO se guardó en `/var/lib/vz/template/iso/`, que es la carpeta de `local`. Ahora sale en `local` → ISO Images ([pve-iso-subida.txt](../evidencias/virtualbox/pve-iso-subida.txt)). Como `local` y `backup-lab` comparten volumen, ahora los dos tienen 1,59 GiB menos libres.
 
-![Subir ISO en local](../evidencias/virtualbox/subir_iso_fase4.png)
+![Opción de subir ISO en local](../evidencias/virtualbox/subir_iso_fase4.png)
+![ISO elegida para subir](../evidencias/virtualbox/iso_subir_archivo.png)
+![Tarea de subida terminada](../evidencias/virtualbox/iso_subida_tarea.png)
+![La ISO en local](../evidencias/virtualbox/iso_en_local.png)
+
+En `local-lvm` esto no se puede hacer. Si lo abro, en el menú solo salen Summary, VM Disks, CT Volumes y Permissions, y no hay ninguna pestaña de ISO Images ni botón de subir. En el resumen pone que el contenido es solo `Disk image, Container` y que el tipo es LVM-Thin (el tamaño sale como 28,45 GB, que son los mismos 26,5 GiB de la tabla pero en otra unidad). En `storage.cfg` también se ve que `local-lvm` solo tiene `content images,rootdir`.
+
+![local-lvm sin opción de ISO](../evidencias/virtualbox/lvmthin_sin_iso.png)
 
 **¿Por qué un pool LVM-thin no sirve para guardar una ISO?** Porque un pool LVM-thin no es una carpeta con un sistema de archivos donde se puedan dejar archivos. Lo que guarda son volúmenes, que son como discos virtuales enteros para las VMs y los contenedores. Una ISO es un archivo, y para guardarla hace falta un almacenamiento de tipo directorio, como `local`, que sí tiene una carpeta (`/var/lib/vz/template/iso`). Por eso Proxmox solo deja poner en `local-lvm` discos de VM y contenedores.
 
@@ -625,6 +632,7 @@ ss -tlnp
 - [pve-upgrade.txt](../evidencias/virtualbox/pve-upgrade.txt): la actualización completa (225 paquetes) sin errores.
 - [pve-tras-upgrade.txt](../evidencias/virtualbox/pve-tras-upgrade.txt): el nodo después de reiniciar, con la versión nueva, la red, los almacenamientos y KVM funcionando y 0 paquetes pendientes.
 - [pve-almacenamiento.txt](../evidencias/virtualbox/pve-almacenamiento.txt): `local`, `local-lvm` y `backup-lab` activos y cómo está repartido el disco.
+- [pve-iso-subida.txt](../evidencias/virtualbox/pve-iso-subida.txt): la ISO subida en `/var/lib/vz/template/iso`, cómo sale en `local`, el espacio después de subirla y el contenido de cada almacenamiento en `storage.cfg`.
 - [pve-mejoras.txt](../evidencias/virtualbox/pve-mejoras.txt): drivers virtio, `promiscuity 1` en `nic0` y 3,8 GiB de RAM en el nodo.
 - [pve-discos-fase4.txt](../evidencias/virtualbox/pve-discos-fase4.txt): el disco, las particiones, el LVM, los almacenamientos de `storage.cfg` y el destino de copias limitado a mi nodo.
 - [pve-cuenta-lectura.txt](../evidencias/virtualbox/pve-cuenta-lectura.txt): las cuentas, el rol, la asignación del permiso, los permisos efectivos, la retirada y el borrado de `bruno@pve`.
@@ -634,6 +642,7 @@ ss -tlnp
 - [pve-firewall-antes.txt](../evidencias/virtualbox/pve-firewall-antes.txt) y [pve-firewall-despues.txt](../evidencias/virtualbox/pve-firewall-despues.txt): el firewall desactivado y luego activado con las tres reglas, con el panel, el SSH y el ping funcionando y el puerto 111 bloqueado.
 - Capturas de la prueba de acceso: la asignación del permiso, la cuenta sin rol, el resumen y el `status` con el rol, el `syslog` denegado con 403 y el `status` denegado después de quitar el permiso.
 - Capturas del segundo disco (`disco2_*.png`) y del firewall (`firewall_*.png`).
+- Capturas de la ISO: la ISO elegida, la tarea `TASK OK`, la ISO en `local` y `local-lvm` sin opción de ISO (`iso_*.png` y `lvmthin_sin_iso.png`).
 - Capturas: creación de la VM, instalador, panel, Network, Storage, repositorios, usuarios y firewall (están arriba).
 
 ## Incidencias

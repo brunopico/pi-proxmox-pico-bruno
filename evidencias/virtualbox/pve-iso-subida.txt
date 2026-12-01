@@ -1,0 +1,41 @@
+== ISO subida ==
+total 1.6G
+-rw-r--r-- 1 root root 1.6G Dec  1 09:02 proxmox-ve_9.2-1.iso
+
+== pvesm list local (iso) ==
+Volid                          Format  Type            Size VMID
+local:iso/proxmox-ve_9.2-1.iso iso     iso       1706178560
+
+== pvesm status ==
+Name                Type     Status     Total (KiB)      Used (KiB) Available (KiB)        %
+backup-lab           dir     active        29106188         7356396        20245948   25.27%
+copias-disco         dir     active        20465212            2100        19398208    0.01%
+local                dir     active        29106188         7356396        20245948   25.27%
+local-lvm        lvmthin     active        27783168               0        27783168    0.00%
+
+== df -h /var/lib/vz ==
+Filesystem            Size  Used Avail Use% Mounted on
+/dev/mapper/pve-root   28G  7.1G   20G  27% /
+
+== storage.cfg ==
+dir: local
+	path /var/lib/vz
+	content backup,vztmpl,import,iso
+
+lvmthin: local-lvm
+	thinpool data
+	vgname pve
+	content images,rootdir
+
+dir: backup-lab
+	path /srv/backup-lab
+	content backup
+	nodes pve-pico
+
+dir: copias-disco
+	path /mnt/pve/copias-disco
+	content backup
+	is_mountpoint 1
+	nodes pve-pico
+	shared 0
+
