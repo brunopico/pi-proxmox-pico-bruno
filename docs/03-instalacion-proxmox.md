@@ -431,7 +431,7 @@ Además, `df -h` no sirve para ver el espacio libre de `local-lvm`. `df -h` solo
 
 **Almacenamientos:** también he creado `backup-lab` en `/srv/backup-lab`, que solo sirve para guardar copias. Lo he comprobado en Datacenter → Storage y en `/etc/pve/storage.cfg` ([pve-discos-fase4.txt](../evidencias/virtualbox/pve-discos-fase4.txt), [pve-almacenamiento.txt](../evidencias/virtualbox/pve-almacenamiento.txt)):
 
-| Almacenamiento | Backend | Ruta o pool real | Disco que lo sostiene | Contenido habilitado | Libre | Para qué lo uso |
+| Almacenamiento | Backend | Ruta o pool real | Disco que lo sostiene | Contenido habilitado | Espacio disponible | Para qué lo uso |
 |---|---|---|---|---|---|---|
 | `local` | Directorio | `/var/lib/vz` | `pve/root` en `/dev/sda3` | Backup, Import, ISO y plantillas de contenedor | 20,9 GiB | Plantillas LXC e ISOs |
 | `local-lvm` | LVM-Thin | Pool `data` del grupo `pve` | `pve/data` en `/dev/sda3` | Discos de VM y contenedores | 26,5 GiB | Discos de `srv-aso` y `cli-linux` |
@@ -440,7 +440,7 @@ Además, `df -h` no sirve para ver el espacio libre de `local-lvm`. `df -h` solo
 
 Aunque `local` y `backup-lab` son dos entradas, están en el mismo volumen (`pve/root`), así que comparten el espacio libre: lo que ocupe uno se lo quita al otro. Y los tres están en el mismo disco.
 
-**Subir una ISO:** primero abrí en `local` la opción de subir una ISO para ver que estaba, y luego la subí de verdad para comprobar que funciona. Usé la misma ISO de Proxmox que ya tenía descargada (`proxmox-ve_9.2-1.iso`, 1,59 GiB). La tarea terminó con `TASK OK` y la ISO se guardó en `/var/lib/vz/template/iso/`, que es la carpeta de `local`. Ahora sale en `local` → ISO Images ([pve-iso-subida.txt](../evidencias/virtualbox/pve-iso-subida.txt)). Como `local` y `backup-lab` comparten volumen, ahora los dos tienen 1,59 GiB menos libres.
+**Subir una ISO:** primero abrí en `local` la opción de subir una ISO para ver que estaba, y luego la subí de verdad para comprobar que funciona. Usé la misma ISO de Proxmox que ya tenía descargada (`proxmox-ve_9.2-1.iso`, 1,59 GiB). La tarea terminó con `TASK OK` y la ISO se guardó en `/var/lib/vz/template/iso/`, que es la carpeta de `local`. Ahora sale en `local` → ISO Images ([pve-iso-subida.txt](../evidencias/virtualbox/pve-iso-subida.txt)). Como `local` y `backup-lab` comparten volumen, ahora los dos tienen 1,59 GiB menos libres: pasan de 20,9 a 19,3 GiB.
 
 ![Opción de subir ISO en local](../evidencias/virtualbox/subir_iso_fase4.png)
 ![ISO elegida para subir](../evidencias/virtualbox/iso_subir_archivo.png)
@@ -497,12 +497,12 @@ En el Mac solo pude hacer tres de las cinco mejoras que pidió el profesor. Aqu�
 
 He revisado en Datacenter → Permisos las cuentas, los permisos, los grupos y si había algo heredado ([pve-cuenta-lectura.txt](../evidencias/virtualbox/pve-cuenta-lectura.txt)). No hay grupos, y antes del ejercicio la tabla de permisos estaba vacía, así que no hay nada heredado.
 
-| Cuenta | Dónde se usa | Rol o permisos | Ámbito | Para qué |
+| Cuenta | Dónde se utiliza | Rol o permisos | Ámbito | Para qué la necesito |
 |---|---|---|---|---|
 | `root@pam` | Panel, consola y SSH | Administrador de todo (es root, no necesita rol) | Todo (`/`) | Administrar el laboratorio. No es una cuenta limitada |
 | `alumno-lectura@pve` | Solo en el panel, para la prueba | `AulaLectura` (solo `Sys.Audit`) mientras duró la prueba. Ahora ninguno | `/nodes/pve-pico`, sin propagar | Probar una cuenta de solo lectura |
 
-Para administrar uso solo `root@pam`, porque el laboratorio solo lo uso yo, y es una cuenta que lo puede hacer todo. Si fuera una empresa crearía otro usuario con el rol `PVEVMAdmin`, que puede manejar las máquinas pero no tocar el nodo. En clase creé además una cuenta `bruno@pve` para una prueba. Como no tenía permisos y ya no la usaba, la borré.
+Para administrar uso solo `root@pam`, porque el laboratorio solo lo uso yo, y es una cuenta que lo puede hacer todo. Si fuera una empresa crearía otro usuario con el rol `PVEVMAdmin`, que puede manejar las máquinas pero no tocar el nodo. En clase creé además una cuenta `bruno@pve` para una prueba. Como no tenía permisos y ya no la usaba, la borré. Las cuentas de dentro de `srv-aso` y `cli-linux` todavía no existen; las apuntaré cuando cree los invitados en las fases 5 y 6.
 
 ![Permisos](../evidencias/virtualbox/permisos_fase4.png) Para no tener que poner la contraseña en cada comando copié mi clave pública al nodo con `ssh-copy-id`. Las contraseñas y las claves no salen en ninguna captura ni en el repositorio.
 
@@ -531,13 +531,13 @@ Además, el laboratorio está aislado:
 
 **Prueba de acceso limitado:** para ver cómo funcionan los permisos he creado la cuenta `alumno-lectura@pve` (realm Proxmox VE) y el rol `AulaLectura`, que solo tiene `Sys.Audit`. Lo asigné en `/nodes/pve-pico` sin propagar, y nunca en `/`. Las pruebas las hice entrando con esa cuenta en una ventana privada, no con la sesión de root, porque con root se puede todo y no demuestra nada.
 
-| Cuenta y situación | Prueba | Resultado previsto | Resultado obtenido | Explicación |
-|---|---|---|---|---|
-| `alumno-lectura@pve` sin ACL | Iniciar sesión en la ventana privada y abrir `/api2/json/nodes/pve-pico/status` | Entra, pero no puede ver el estado del nodo | Entra bien (la respuesta no es un 401 de sesión, sino un rechazo de permisos) y no ve el estado: `Permission check failed (/nodes/pve-pico, Sys.Audit)` | Puede identificarse, pero sin rol no tiene ningún permiso sobre el nodo |
-| Con `AulaLectura` en el nodo | Resumen del nodo en el panel | Se ve el estado | Se ve: CPU, RAM (1,54 de 3,80 GiB), disco, kernel y versión, con `alumno-lectura@pve` arriba a la derecha | `Sys.Audit` deja consultar el estado |
-| Con `AulaLectura` en el nodo | Abrir `.../nodes/pve-pico/status` | JSON con `uptime`, `cpu`, `memory` | Permitido: sale el JSON con `uptime`, `cpu`, `memory`, `rootfs`... | Es una consulta que solo pide `Sys.Audit` |
-| Con `AulaLectura` en el nodo | Abrir `.../nodes/pve-pico/syslog?limit=1` | Denegado con 403 | Denegado: HTTP 403 (en F12 → Red) y `Permission check failed (/nodes/pve-pico, Sys.Syslog)` | Leer el registro pide `Sys.Syslog`, y el rol no lo tiene |
-| Después de quitar el permiso | Abrir `.../nodes/pve-pico/status` | Denegado con 403 | Denegado: HTTP 403 (en F12 → Red) y `Permission check failed (/nodes/pve-pico, Sys.Audit)`. En `pveum user permissions` ya no sale ningún permiso | Ya no tiene el rol en el nodo, aunque la cuenta siga existiendo |
+| Cuenta y situación | Prueba | Resultado previsto | Resultado obtenido y explicación |
+|---|---|---|---|
+| `alumno-lectura@pve` sin ACL | Iniciar sesión en la ventana privada y abrir `/api2/json/nodes/pve-pico/status` | Entra, pero no puede ver el estado del nodo | Entra bien (la respuesta no es un 401 de sesión, sino un rechazo de permisos) y no ve el estado: `Permission check failed (/nodes/pve-pico, Sys.Audit)`. Puede identificarse, pero sin rol no tiene ningún permiso sobre el nodo |
+| Con `AulaLectura` en el nodo | Resumen del nodo en el panel | Se ve el estado | Se ve: CPU, RAM (1,54 de 3,80 GiB), disco, kernel y versión, con `alumno-lectura@pve` arriba a la derecha. `Sys.Audit` deja consultar el estado |
+| Con `AulaLectura` en el nodo | Abrir `.../nodes/pve-pico/status` | JSON con `uptime`, `cpu`, `memory` | Permitido: sale el JSON con `uptime`, `cpu`, `memory`, `rootfs`. Es una consulta que solo pide `Sys.Audit` |
+| Con `AulaLectura` en el nodo | Abrir `.../nodes/pve-pico/syslog?limit=1` | Denegado con 403 | Denegado: HTTP 403 (en F12 → Red) y `Permission check failed (/nodes/pve-pico, Sys.Syslog)`. Leer el registro pide `Sys.Syslog`, y el rol no lo tiene |
+| Después de quitar el permiso | Abrir `.../nodes/pve-pico/status` | Denegado con 403 | Denegado: HTTP 403 (en F12 → Red) y `Permission check failed (/nodes/pve-pico, Sys.Audit)`. En `pveum user permissions` ya no sale ningún permiso. Ya no tiene el rol en el nodo, aunque la cuenta siga existiendo |
 
 Al principio la cuenta no podía ver el estado del nodo ni con el rol puesto. Lo miré con `pveum acl list` y vi que la asignación no se había llegado a crear. La volví a hacer con `pveum acl modify` y con `pveum user permissions` comprobé que ya tenía `Sys.Audit` en `/nodes/pve-pico`. La cuenta y el rol los dejo creados hasta que el profesor diga que ya no se usan, pero sin ningún permiso. En las capturas no sale ninguna contraseña.
 
@@ -548,18 +548,19 @@ Al principio la cuenta no podía ver el estado del nodo ni con el rol puesto. Lo
 ![syslog denegado](../evidencias/virtualbox/acceso_syslog_403.png)
 ![status después de quitar el permiso](../evidencias/virtualbox/acceso_retirado.png)
 
-| Elemento | CPU/vCPU | RAM | Disco | Por qué |
+| Elemento | CPU/vCPU | RAM | Disco o almacenamiento | Motivo del reparto |
 |---|---|---|---|---|
 | Debian (anfitrión) | 5 hilos de 8 | 3,6 GiB | NVMe, 868 GB libres | Para que el portátil no vaya lento con la VM encendida |
 | VM `pve-pico` (VirtualBox) | 3 vCPU | 4 GB | 70 GB fijos | Dentro va todo el laboratorio |
 | Nodo Proxmox | Comparte las 3 vCPU | 1,5 GB | Raíz de 28,4 GB y swap de 4 GB | Sistema y panel (en [pve-mejoras.txt](../evidencias/virtualbox/pve-mejoras.txt) se ve que usa 1,5 GiB) |
 | `srv-aso` (VM) | 1 vCPU | 1 GB | 10 GB en `local-lvm` | El servicio principal. Al ser VM gasta más que un LXC |
 | `cli-linux` (LXC) | 1 vCPU | 512 MB | 8 GB en `local-lvm` | Solo lo uso para probar el servicio |
-| Plantillas, ISOs, copias y margen | — | 0,8 GiB de margen | 8,5 GB en `local-lvm`, 22,2 GB en la raíz y 18,5 GiB en `copias-disco` | Para poder clonar y hacer copias sin quedarme sin sitio |
+| Plantillas, ISOs, copias y margen | — | 0,8 GiB de margen | 8,5 GB en `local-lvm`, 20,7 GB en la raíz (19,3 GiB, después de subir la ISO) y 18,5 GiB en `copias-disco` | Para poder clonar y hacer copias sin quedarme sin sitio |
 
 - RAM: aunque a la VM le doy 4 GB, el nodo solo ve 3,8 GiB ([pve-mejoras.txt](../evidencias/virtualbox/pve-mejoras.txt)). 3,8 − 1,5 del nodo − 1 de `srv-aso` − 0,5 de `cli-linux` = 0,8 GiB de margen, y si hace falta el nodo tiene 4 GB de swap (que no cuento como RAM).
-- Disco: en `local-lvm` me quedan 26,5 − 10 − 8 = 8,5 GB para clones, en la raíz 22,2 GB para plantillas e ISOs, y las copias van a `copias-disco` (18,5 GiB).
+- Disco: en `local-lvm` me quedan 26,5 − 10 − 8 = 8,5 GB para clones, en la raíz 20,7 GB para plantillas e ISOs, y las copias van a `copias-disco` (18,5 GiB).
 - CPU: las 3 vCPU se las reparten el nodo y los dos invitados. Como no van a hacer mucho, van bien los tres a la vez.
+- Con este reparto puedo seguir administrando el nodo (panel y SSH) con `srv-aso` y `cli-linux` encendidos, porque el nodo se queda con su 1,5 GB y aún sobran 0,8 GiB. Lo comprobaré de verdad en la fase 6, cuando estén los dos funcionando.
 
 No le doy a la VM todo lo que tiene el portátil, le dejo 3,6 GiB y 5 hilos a Debian para poder seguir usándolo.
 
