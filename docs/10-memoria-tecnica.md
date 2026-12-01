@@ -42,7 +42,8 @@ Necesidad que atiende el laboratorio: necesito un sitio donde poder instalar, ro
 |---|---|---|
 | Nodo Proxmox | Panel en `https://192.168.20.10:8006`, `pveversion` correcto y existe `/dev/kvm` | Hecho ([pve-fase3.txt](../evidencias/virtualbox/pve-fase3.txt)) |
 | Red del nodo | Ruta por defecto por 10.0.2.1, el DNS resuelve y `apt update` va sin errores | Hecho ([pve-conectividad.txt](../evidencias/virtualbox/pve-conectividad.txt), [pve-apt-update.txt](../evidencias/virtualbox/pve-apt-update.txt)) |
-| Almacenamiento | `local`, `local-lvm` y `backup-lab` activos en `pvesm status` | Hecho ([pve-almacenamiento.txt](../evidencias/virtualbox/pve-almacenamiento.txt)) |
+| Almacenamiento | `local`, `local-lvm`, `backup-lab` y `copias-disco` activos en `pvesm status`, también después de reiniciar | Hecho ([pve-almacenamiento.txt](../evidencias/virtualbox/pve-almacenamiento.txt), [pve-disco2-tras-reinicio.txt](../evidencias/virtualbox/pve-disco2-tras-reinicio.txt)) |
+| Firewall | Con el firewall activado, el panel, el SSH y el ping siguen funcionando y un puerto sin regla queda bloqueado | Hecho ([pve-firewall-despues.txt](../evidencias/virtualbox/pve-firewall-despues.txt)) |
 | Cuentas y permisos | Una cuenta limitada con solo `Sys.Audit` puede ver el estado del nodo, pero no leer el registro (403), y después de quitarle el permiso ya no ve nada | Hecho ([pve-cuenta-lectura.txt](../evidencias/virtualbox/pve-cuenta-lectura.txt)) |
 | Nodo actualizado | `apt full-upgrade` sin errores y, después de reiniciar, todo sigue funcionando y no quedan paquetes pendientes | Hecho ([pve-upgrade.txt](../evidencias/virtualbox/pve-upgrade.txt), [pve-tras-upgrade.txt](../evidencias/virtualbox/pve-tras-upgrade.txt)) |
 | Plantilla Linux | Se puede clonar y el clon arranca bien | Fase 5 |
@@ -70,7 +71,7 @@ Detalle: [Diagrama y direccionamiento](02-diagrama-red.md).
 
 ## Instalacion y configuracion de Proxmox
 
-**Configuración final:** Proxmox VE 9.2 amd64 (ISO comprobada con SHA256), con ext4 sobre LVM, hostname `pve-pico`, repositorio No-Subscription y tres almacenamientos (`local`, `local-lvm` y `backup-lab`). En VirtualBox hice las cinco mejoras de la VM: VT-x anidado, paravirtualización KVM, modo promiscuo, disco fijo y virtio-scsi.
+**Configuración final:** Proxmox VE 9.2 amd64 (ISO comprobada con SHA256), con ext4 sobre LVM, hostname `pve-pico`, repositorio No-Subscription y cuatro almacenamientos (`local`, `local-lvm`, `backup-lab` y `copias-disco`, este último en un segundo disco virtual solo para copias). El firewall de Proxmox está activado y solo deja entrar el panel, el SSH y el ping desde la host-only. En VirtualBox hice las cinco mejoras de la VM: VT-x anidado, paravirtualización KVM, modo promiscuo, disco fijo y virtio-scsi.
 
 **Por qué:** ext4 y no ZFS porque ZFS gasta más RAM y voy justo. El No-Subscription porque el enterprise es de pago. `backup-lab` porque en `local-lvm` no se pueden guardar copias.
 
@@ -90,7 +91,7 @@ Detalle: [Diagrama y direccionamiento](02-diagrama-red.md).
 | Red NAT | NAT normal, gateway 10.0.2.2 | Red NAT `NatNetwork`, gateway 10.0.2.1 |
 | Mejoras de la VM | 3 de 5 en UTM | Las 5 en VirtualBox |
 
-**Limitaciones:** voy justo de RAM, y las copias de `backup-lab` están en el mismo disco que el laboratorio.
+**Limitaciones:** voy justo de RAM, y aunque ahora las copias pueden ir a `copias-disco`, que es otro disco virtual, los dos VDI están en el mismo NVMe del portátil.
 
 Detalle: [Procedimiento](03-instalacion-proxmox.md).
 
@@ -121,11 +122,12 @@ Las decisiones más importantes hasta ahora:
 - Usar la Red NAT de VirtualBox en vez del NAT normal, porque el NAT normal no respondía detrás del bridge de Proxmox.
 - Bajar la RAM de la VM a 4 GB para no dejar al portátil sin memoria.
 - Usar ext4 y no ZFS, porque ZFS gasta más RAM.
-- Usar `backup-lab`, que ya existía, como destino de copias, limitado a mi nodo, en vez de crear otro.
+- Añadir un segundo disco virtual (`copias-disco`) para que las copias no estén en el mismo disco que el sistema. `backup-lab` lo dejo porque ya existía.
+- Activar el firewall de Proxmox con reglas solo para el panel, el SSH y el ping desde la host-only.
 
 Las incidencias que tuve (Secure Boot, VT-x anidado en gris, NAT, regla duplicada, disco dinámico, la asignación de permisos que no se había creado...) están explicadas en el [03](03-instalacion-proxmox.md#incidencias-2) y día a día en la [bitácora](00-bitacora.md).
 
-Siguen abiertas dos cosas: el portátil va justo de RAM, y las copias de `backup-lab` están en el mismo disco que el laboratorio. En la fase 9 sacaré una copia fuera.
+Siguen abiertas dos cosas: el portátil va justo de RAM, y los dos discos virtuales están en el mismo NVMe, así que si se rompe el portátil se pierden también las copias. En la fase 9 sacaré una copia fuera.
 
 ## Presupuesto y sostenibilidad
 

@@ -396,6 +396,8 @@ Lo he hecho igual que en el Mac, pero ojo que aquí las tarjetas van al revés: 
 | `vmbr0` | `nic0` (host-only) | 192.168.20.10/24 | No tiene | Panel, SSH y red de los invitados |
 | `vmbr1` | `nic1` (Red NAT) | 10.0.2.100/24 | 10.0.2.1 | Salir a Internet |
 
+Lo he comparado con el [diagrama de red](02-diagrama-red.md) y cuadra: `vmbr0` tiene la 192.168.20.10 con máscara /24 (255.255.255.0) y sin gateway, y `vmbr1` tiene la 10.0.2.100/24 con el gateway 10.0.2.1, que es justo lo que puse en el diseño. Uso otros nombres e IPs que la referencia del profesor (él pone el NAT en `vmbr0` y la gestión en `vmbr1`), pero funciona igual.
+
 Antes de tocar nada hice una copia de `/etc/network/interfaces`. Para que los invitados salgan a Internet puse una regla MASQUERADE hacia `vmbr1`. Me di cuenta de que cada vez que hacía `ifreload -a` la regla se volvía a añadir y salía repetida, así que la cambié para que primero mire si ya existe (`iptables -C ... || iptables -A ...`) y solo la añada si no está.
 
 De DNS he dejado 10.0.2.1 y 1.1.1.1. El ping al gateway va bien y `deb.debian.org` se resuelve ([pve-conectividad.txt](../evidencias/virtualbox/pve-conectividad.txt)).
@@ -417,8 +419,13 @@ Igual que me pasó en el Mac, los repositorios enterprise daban error 401 porque
 | `pve/root` | 28,4 GiB, ext4 | — | Sistema, montado en `/` (`findmnt /`). Aquí están `local` y `backup-lab` | `pve-pico-fijo.vdi` |
 | `pve/swap` | 4 GiB | — | Swap | `pve-pico-fijo.vdi` |
 | `pve/data` | 26,5 GiB, thin pool | — | `local-lvm`, para los discos de los invitados | `pve-pico-fijo.vdi` |
+| `/dev/sdb` | 20 GiB | `sdb1`, ext4 (lo añadí después, ver más abajo) | Copias, montado en `/mnt/pve/copias-disco` | `pve-datos.vdi` |
 
 En `lvs`, el thin pool `data` tiene `Data%` 0,00 y `Meta%` 1,58. Esto no es el espacio libre: `Data%` es cuánto del pool ocupan los datos de los discos (ahora nada, porque no hay invitados) y `Meta%` es lo que ocupan los metadatos, o sea, la información que usa el pool para saber dónde está cada bloque. Si alguno de los dos llegara al 100 %, el pool se llenaría aunque pareciera que hay sitio.
+
+Hay que distinguir el disco del portátil del disco que ve Proxmox. El disco de verdad es el NVMe de 930 GB de Debian ([host-lsblk.txt](../evidencias/virtualbox/host-lsblk.txt)). Dentro de él, VirtualBox guarda un archivo, `pve-pico-fijo.vdi`, de 70 GB, y ese archivo es lo que Proxmox ve como si fuera un disco, `/dev/sda`. O sea, todo lo que hay en `/dev/sda` está en realidad dentro de un archivo del portátil.
+
+Además, `df -h` no sirve para ver el espacio libre de `local-lvm`. `df -h` solo enseña los sistemas de archivos montados, como `/` (donde están `local` y `backup-lab`), y el thin pool `data` no está montado en ningún sitio porque no es una carpeta. Para saber cuánto queda en el thin pool hay que mirar `lvs` (el `Data%`) o `pvesm status`.
 
 ![Nodo > Discos](../evidencias/virtualbox/discos_fase4.png)
 
@@ -429,6 +436,7 @@ En `lvs`, el thin pool `data` tiene `Data%` 0,00 y `Meta%` 1,58. Esto no es el e
 | `local` | Directorio | `/var/lib/vz` | `pve/root` en `/dev/sda3` | Backup, Import, ISO y plantillas de contenedor | 20,9 GiB | Plantillas LXC e ISOs |
 | `local-lvm` | LVM-Thin | Pool `data` del grupo `pve` | `pve/data` en `/dev/sda3` | Discos de VM y contenedores | 26,5 GiB | Discos de `srv-aso` y `cli-linux` |
 | `backup-lab` | Directorio | `/srv/backup-lab` | `pve/root` en `/dev/sda3` (el mismo que `local`) | Solo backups (VZDump) | 20,9 GiB (compartido con `local`) | Copias de la fase 9 |
+| `copias-disco` | Directorio | `/mnt/pve/copias-disco` | `/dev/sdb1`, el disco nuevo `pve-datos.vdi` | Solo backups (VZDump) | 18,5 GiB | Copias de la fase 9, en un disco aparte |
 
 Aunque `local` y `backup-lab` son dos entradas, están en el mismo volumen (`pve/root`), así que comparten el espacio libre: lo que ocupe uno se lo quita al otro. Y los tres están en el mismo disco.
 
@@ -441,6 +449,26 @@ En `local` he abierto la opción de subir una ISO para ver que se puede (no la h
 **Destino de copias:** `backup-lab` ya existía de antes y coincide con el diseño, así que lo uso y no creo otro. Con `findmnt -T /srv/backup-lab` se ve que la carpeta está en `/dev/mapper/pve-root`, el volumen del sistema, y `df -h` muestra 21 GiB libres. La carpeta solo la usa `backup-lab`. Lo he dejado limitado a mi nodo (`nodes pve-pico` en `storage.cfg`) y sin marcar como compartido, y en `pvesm status` sale activo.
 
 La swap es de 4 GB y en el grupo `pve` quedan 8,63 GB libres.
+
+**Segundo disco virtual:** como el apartado 1.4 se podía hacer, he añadido un segundo disco solo para las copias. Primero guardé el `lsblk` de antes ([pve-disco2-antes.txt](../evidencias/virtualbox/pve-disco2-antes.txt)), apagué Proxmox y, con la VM apagada, añadí en VirtualBox un disco nuevo de 20 GB, `pve-datos.vdi`, de tamaño fijo, en el mismo controlador SCSI. El de la instalación no lo toqué.
+
+![Crear pve-datos.vdi](../evidencias/virtualbox/disco2_crear_vdi.png)
+![Los dos discos en VirtualBox](../evidencias/virtualbox/disco2_vbox_almacenamiento.png)
+
+Al arrancar, el disco nuevo salió como `/dev/sdb`. No di por hecho el nombre: lo reconocí porque era el único de 20 GiB y no tenía particiones ni sistema de archivos ([pve-disco2-detectado.txt](../evidencias/virtualbox/pve-disco2-detectado.txt)). En Nodo → Discos salía como sin usar.
+
+![sdb sin usar](../evidencias/virtualbox/disco2_sin_usar.png)
+
+Luego, en Discos → Directory → Create: Directory, elegí solo `/dev/sdb`, ext4, el nombre `copias-disco` y Add Storage marcado. Esto formatea el disco, pero estaba vacío. No usé Wipe Disk. En Datacenter → Storage dejé `copias-disco` solo para backups (en esta versión la opción se llama "Backup"), limitado a `pve-pico` y sin compartir.
+
+![Create: Directory](../evidencias/virtualbox/disco2_create_directory.png)
+![Directorio creado](../evidencias/virtualbox/disco2_directorio_creado.png)
+![Edit copias-disco](../evidencias/virtualbox/disco2_edit_storage.png)
+![Storage con copias-disco](../evidencias/virtualbox/disco2_storage.png)
+
+Con `lsblk -f`, `findmnt` y `df -h` se ve que `/dev/sdb1` está montado en `/mnt/pve/copias-disco` con 19 GiB libres, y en `pvesm status` sale activo ([pve-disco2-creado.txt](../evidencias/virtualbox/pve-disco2-creado.txt)). En `storage.cfg` Proxmox ha puesto `is_mountpoint 1`, que sirve para que, si un día el disco no se monta, no escriba las copias en la carpeta vacía del disco del sistema. Después reinicié el nodo y lo volví a comprobar: el disco seguía montado en el mismo sitio y `copias-disco` seguía activo ([pve-disco2-tras-reinicio.txt](../evidencias/virtualbox/pve-disco2-tras-reinicio.txt)).
+
+Ojo, que esto no me protege si se rompe el portátil: los dos VDI (`pve-pico-fijo.vdi` y `pve-datos.vdi`) están en el mismo NVMe. Lo que sí consigo es que las copias no estén en el mismo disco virtual que el sistema, como pasaba con `backup-lab`.
 
 El problema que veo es que `backup-lab` está dentro del disco de la VM (`pve-pico-fijo.vdi`), y ese archivo está en el mismo NVMe que Debian, que tiene 868 GB libres ([host-df.txt](../evidencias/virtualbox/host-df.txt)). O sea, si se rompe el NVMe o se estropea el VDI, pierdo el laboratorio y las copias de golpe. En la fase 9 sacaré una copia fuera de la VM.
 
@@ -471,19 +499,34 @@ Para administrar uso solo `root@pam`, porque el laboratorio solo lo uso yo, y es
 
 ![Permisos](../evidencias/virtualbox/permisos_fase4.png) Para no tener que poner la contraseña en cada comando copié mi clave pública al nodo con `ssh-copy-id`. Las contraseñas y las claves no salen en ninguna captura ni en el repositorio.
 
-El firewall de Proxmox lo dejo desactivado y sin reglas porque no es obligatorio. Aun así el laboratorio está bastante aislado:
+El firewall de Proxmox no es obligatorio, pero como el apartado 3.3 dejaba configurarlo, lo he hecho. Antes de activarlo dejé abierta la consola de VirtualBox con root, por si me quedaba sin acceso (desde ahí se puede parar con `pve-firewall stop`), y creé las reglas antes de encenderlo. Antes estaba desactivado ([pve-firewall-antes.txt](../evidencias/virtualbox/pve-firewall-antes.txt)).
+
+| Dirección | Acción | Origen | Protocolo y puerto | Para qué |
+|---|---|---|---|---|
+| Entrada | Aceptar | 192.168.20.0/24 | TCP 8006 | Entrar al panel desde la host-only |
+| Entrada | Aceptar | 192.168.20.0/24 | TCP 22 | SSH desde la host-only |
+| Entrada | Aceptar | 192.168.20.0/24 | ICMP | Ping desde la host-only |
+
+Lo demás que entra se descarta, porque la política de entrada es DROP. Lo activé en Datacenter → Firewall → Options, y en el nodo ya venía activado.
+
+![Reglas](../evidencias/virtualbox/firewall_reglas.png)
+![Activar el firewall](../evidencias/virtualbox/firewall_activar.png)
+![El panel sigue funcionando](../evidencias/virtualbox/firewall_panel_ok.png)
+
+Después lo comprobé ([pve-firewall-despues.txt](../evidencias/virtualbox/pve-firewall-despues.txt)): el firewall sale `enabled/running`, el panel y el SSH siguen funcionando y el ping responde. Para ver que de verdad bloquea, probé el puerto 111 (rpcbind). En el nodo está escuchando (se ve en `ss`), pero desde Debian sale cerrado, así que es el firewall el que lo corta. El 3128 (el proxy SPICE) sigue abierto aunque no tenga regla, porque Proxmox deja abiertos solo para la red local (`pve-firewall localnet`, la 192.168.20.0/24) los puertos de administración, para que no te quedes fuera.
+
+Además, el laboratorio está aislado:
 - Al panel y al SSH solo se puede entrar por `vboxnet0`, que es una red host-only que solo existe entre mi portátil y la VM.
 - Los invitados solo salen a Internet pasando por el nodo, con NAT.
 - La Red NAT de VirtualBox también hace NAT, así que desde fuera nadie puede entrar a la VM.
 
 ![Usuarios](../evidencias/virtualbox/usuarios_fase4b.png)
-![Firewall](../evidencias/virtualbox/firewall_fase4.png)
 
 **Prueba de acceso limitado:** para ver cómo funcionan los permisos he creado la cuenta `alumno-lectura@pve` (realm Proxmox VE) y el rol `AulaLectura`, que solo tiene `Sys.Audit`. Lo asigné en `/nodes/pve-pico` sin propagar, y nunca en `/`. Las pruebas las hice entrando con esa cuenta en una ventana privada, no con la sesión de root, porque con root se puede todo y no demuestra nada.
 
 | Cuenta y situación | Prueba | Resultado previsto | Resultado obtenido | Explicación |
 |---|---|---|---|---|
-| `alumno-lectura@pve` sin rol | Abrir `/api2/json/nodes/pve-pico/status` | Denegado | Denegado: `Permission check failed (/nodes/pve-pico, Sys.Audit)` | Sin rol no tiene ningún permiso |
+| `alumno-lectura@pve` sin ACL | Iniciar sesión en la ventana privada y abrir `/api2/json/nodes/pve-pico/status` | Entra, pero no puede ver el estado del nodo | Entra bien (la respuesta no es un 401 de sesión, sino un rechazo de permisos) y no ve el estado: `Permission check failed (/nodes/pve-pico, Sys.Audit)` | Puede identificarse, pero sin rol no tiene ningún permiso sobre el nodo |
 | Con `AulaLectura` en el nodo | Resumen del nodo en el panel | Se ve el estado | Se ve: CPU, RAM (1,54 de 3,80 GiB), disco, kernel y versión, con `alumno-lectura@pve` arriba a la derecha | `Sys.Audit` deja consultar el estado |
 | Con `AulaLectura` en el nodo | Abrir `.../nodes/pve-pico/status` | JSON con `uptime`, `cpu`, `memory` | Permitido: sale el JSON con `uptime`, `cpu`, `memory`, `rootfs`... | Es una consulta que solo pide `Sys.Audit` |
 | Con `AulaLectura` en el nodo | Abrir `.../nodes/pve-pico/syslog?limit=1` | Denegado con 403 | Denegado: HTTP 403 (en F12 → Red) y `Permission check failed (/nodes/pve-pico, Sys.Syslog)` | Leer el registro pide `Sys.Syslog`, y el rol no lo tiene |
@@ -505,10 +548,10 @@ Al principio la cuenta no podía ver el estado del nodo ni con el rol puesto. Lo
 | Nodo Proxmox | Comparte las 3 vCPU | 1,5 GB | Raíz de 28,4 GB y swap de 4 GB | Sistema y panel (en [pve-mejoras.txt](../evidencias/virtualbox/pve-mejoras.txt) se ve que usa 1,5 GiB) |
 | `srv-aso` (VM) | 1 vCPU | 1 GB | 10 GB en `local-lvm` | El servicio principal. Al ser VM gasta más que un LXC |
 | `cli-linux` (LXC) | 1 vCPU | 512 MB | 8 GB en `local-lvm` | Solo lo uso para probar el servicio |
-| Plantillas, ISOs, copias y margen | — | 0,8 GiB de margen | 8,5 GB en `local-lvm` y 22,2 GB en la raíz | Para poder clonar y hacer copias sin quedarme sin sitio |
+| Plantillas, ISOs, copias y margen | — | 0,8 GiB de margen | 8,5 GB en `local-lvm`, 22,2 GB en la raíz y 18,5 GiB en `copias-disco` | Para poder clonar y hacer copias sin quedarme sin sitio |
 
 - RAM: aunque a la VM le doy 4 GB, el nodo solo ve 3,8 GiB ([pve-mejoras.txt](../evidencias/virtualbox/pve-mejoras.txt)). 3,8 − 1,5 del nodo − 1 de `srv-aso` − 0,5 de `cli-linux` = 0,8 GiB de margen, y si hace falta el nodo tiene 4 GB de swap (que no cuento como RAM).
-- Disco: en `local-lvm` me quedan 26,5 − 10 − 8 = 8,5 GB para clones, y en la raíz 22,2 GB para plantillas, ISOs y copias.
+- Disco: en `local-lvm` me quedan 26,5 − 10 − 8 = 8,5 GB para clones, en la raíz 22,2 GB para plantillas e ISOs, y las copias van a `copias-disco` (18,5 GiB).
 - CPU: las 3 vCPU se las reparten el nodo y los dos invitados. Como no van a hacer mucho, van bien los tres a la vez.
 
 No le doy a la VM todo lo que tiene el portátil, le dejo 3,6 GiB y 5 hilos a Debian para poder seguir usándolo.
@@ -562,6 +605,10 @@ pveum acl modify /nodes/pve-pico --users alumno-lectura@pve --roles AulaLectura 
 pveum user permissions alumno-lectura@pve --path /nodes/pve-pico
 pveum acl delete /nodes/pve-pico --users alumno-lectura@pve --roles AulaLectura
 pveum user delete bruno@pve
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL,SERIAL
+lsblk -f; findmnt --mountpoint /mnt/pve/copias-disco; df -h /mnt/pve/copias-disco
+pve-firewall status; cat /etc/pve/firewall/cluster.fw; pve-firewall localnet
+ss -tlnp
 ```
 
 ## Evidencias
@@ -583,7 +630,10 @@ pveum user delete bruno@pve
 - [pve-cuenta-lectura.txt](../evidencias/virtualbox/pve-cuenta-lectura.txt): las cuentas, el rol, la asignación del permiso, los permisos efectivos, la retirada y el borrado de `bruno@pve`.
 - [vbox-vminfo.txt](../evidencias/virtualbox/vbox-vminfo.txt): VT-x anidado, KVM, virtio-scsi y las dos tarjetas virtio en modo promiscuo.
 - [vbox-disco-fijo.txt](../evidencias/virtualbox/vbox-disco-fijo.txt): disco fijo de 70 GB.
+- [pve-disco2-antes.txt](../evidencias/virtualbox/pve-disco2-antes.txt), [pve-disco2-detectado.txt](../evidencias/virtualbox/pve-disco2-detectado.txt), [pve-disco2-creado.txt](../evidencias/virtualbox/pve-disco2-creado.txt) y [pve-disco2-tras-reinicio.txt](../evidencias/virtualbox/pve-disco2-tras-reinicio.txt): el segundo disco antes, al detectarlo, después de crear `copias-disco` y después de reiniciar. Sigue montado y activo.
+- [pve-firewall-antes.txt](../evidencias/virtualbox/pve-firewall-antes.txt) y [pve-firewall-despues.txt](../evidencias/virtualbox/pve-firewall-despues.txt): el firewall desactivado y luego activado con las tres reglas, con el panel, el SSH y el ping funcionando y el puerto 111 bloqueado.
 - Capturas de la prueba de acceso: la asignación del permiso, la cuenta sin rol, el resumen y el `status` con el rol, el `syslog` denegado con 403 y el `status` denegado después de quitar el permiso.
+- Capturas del segundo disco (`disco2_*.png`) y del firewall (`firewall_*.png`).
 - Capturas: creación de la VM, instalador, panel, Network, Storage, repositorios, usuarios y firewall (están arriba).
 
 ## Incidencias
@@ -596,6 +646,8 @@ pveum user delete bruno@pve
 - La regla MASQUERADE salía repetida después de hacer varios `ifreload -a`. Ahora solo se añade si no existe.
 - Aunque marqué "Reservar completamente", el disco se creó dinámico. Con la VM apagada lo pasé a fijo con `VBoxManage clonemedium ... --variant Fixed` y le puse el disco nuevo.
 - Los repositorios enterprise daban error 401 y los cambié por el No-Subscription.
+- En la regla del ping del firewall puse la red en Destino en vez de en Origen. Lo vi en `cluster.fw` (salía `-dest`) y lo corregí.
+- Para comprobar el firewall probé primero el puerto 3128 y salía abierto. Era porque Proxmox deja abiertos para la red local los puertos de administración. Lo repetí con el 111, que sí sale bloqueado.
 
 ## Conclusion
 Tengo el nodo igual que en el Mac pero ahora con KVM, que era lo que me faltaba, y además actualizado. Así `srv-aso` podrá ser una VM. Me queda bajar las plantillas (fase 5) y comprobar en la fase 6 que los invitados salen a Internet por el NAT.

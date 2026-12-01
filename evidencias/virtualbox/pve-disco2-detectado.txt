@@ -1,0 +1,13 @@
+NAME                SIZE TYPE FSTYPE      MOUNTPOINTS MODEL       SERIAL
+sda                  70G disk                         HARDDISK    
+├─sda1             1007K part                                     
+├─sda2              512M part vfat        /boot/efi               
+└─sda3             69.5G part LVM2_member                         
+  ├─pve-swap          4G lvm  swap        [SWAP]                  
+  ├─pve-root       28.4G lvm  ext4        /                       
+  ├─pve-data_tmeta    1G lvm                                      
+  │ └─pve-data     26.5G lvm                                      
+  └─pve-data_tdata 26.5G lvm                                      
+    └─pve-data     26.5G lvm                                      
+sdb                  20G disk                         HARDDISK    
+sr0                 1.6G rom  iso9660                 VBOX CD-ROM VB0-01f003f6

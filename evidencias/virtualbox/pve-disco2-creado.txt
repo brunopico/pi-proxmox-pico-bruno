@@ -1,0 +1,48 @@
+NAME               FSTYPE      FSVER    LABEL UUID                                   FSAVAIL FSUSE% MOUNTPOINTS
+sda                                                                                                 
+├─sda1                                                                                              
+├─sda2             vfat        FAT32          01D1-642A                                 502M     2% /boot/efi
+└─sda3             LVM2_member LVM2 001       HBlLYd-avEa-fjqQ-Dbxo-UI0t-hV7A-BZatxX                
+  ├─pve-swap       swap        1              4ba8b0dc-4c8a-4849-8ee7-fdb964e1e534                  [SWAP]
+  ├─pve-root       ext4        1.0            afa31132-c2d6-4c5a-8238-51b73f1a04ef     20.9G    20% /
+  ├─pve-data_tmeta                                                                                  
+  │ └─pve-data                                                                                      
+  └─pve-data_tdata                                                                                  
+    └─pve-data                                                                                      
+sdb                                                                                                 
+└─sdb1             ext4        1.0            c2cbdc0b-1f95-4555-964c-d895e6c444a6     18.5G     0% /mnt/pve/copias-disco
+sr0                iso9660              PVE   2026-05-21-11-37-36-00                                
+
+TARGET                SOURCE    FSTYPE OPTIONS
+/mnt/pve/copias-disco /dev/sdb1 ext4   rw,relatime
+
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sdb1        20G  2.1M   19G   1% /mnt/pve/copias-disco
+
+Name                Type     Status     Total (KiB)      Used (KiB) Available (KiB)        %
+backup-lab           dir     active        29106188         5688500        21913844   19.54%
+copias-disco         dir     active        20465212            2100        19398208    0.01%
+local                dir     active        29106188         5688500        21913844   19.54%
+local-lvm        lvmthin     active        27783168               0        27783168    0.00%
+
+dir: local
+	path /var/lib/vz
+	content backup,vztmpl,import,iso
+
+lvmthin: local-lvm
+	thinpool data
+	vgname pve
+	content images,rootdir
+
+dir: backup-lab
+	path /srv/backup-lab
+	content backup
+	nodes pve-pico
+
+dir: copias-disco
+	path /mnt/pve/copias-disco
+	content backup
+	is_mountpoint 1
+	nodes pve-pico
+	shared 0
+

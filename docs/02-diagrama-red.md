@@ -60,6 +60,7 @@ Medidas de aislamiento y permisos:
 - `srv-aso` y `cli-linux` están en esa misma red y salen a Internet solo pasando por el nodo, que hace NAT hacia `vmbr1`. Desde fuera nadie puede llegar a ellos.
 - La Red NAT de VirtualBox también es NAT, así que desde Internet no se puede entrar a la VM.
 - Las pruebas del cliente al servidor solo las hago entre mis dos máquinas y al puerto del servicio ASO.
+- El firewall de Proxmox está activado y solo deja entrar al nodo el panel (8006), el SSH (22) y el ping desde la host-only. Lo demás se bloquea.
 - Para administrar uso solo `root@pam`, porque el laboratorio es solo mío, y las contraseñas no las subo al repositorio.
 
 ## Diagrama de Red

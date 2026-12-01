@@ -102,6 +102,16 @@ las evidencias utiles; evita frases generales como "he trabajado en Proxmox".
 - Pruebas y resultados: He comprobado que todos los enlaces de la memoria van a documentos y evidencias que existen, y que los datos (versión 9.2.32, 3,8 GiB, 0,8 GiB de margen, cuentas y almacenamientos) son los mismos que en el 03 y en las evidencias.
 - Documentos o evidencias: [Memoria técnica](10-memoria-tecnica.md), [diseño de red](02-diagrama-red.md) y [ficha](00-ficha-inicial.md).
 - Incidencias y solucion o estado pendiente: Ninguna. Sigue pendiente elegir el servicio ASO y poner su puerto.
+- Siguiente paso: Revisar bien que la fase 4 esté completa y bien y empezar la fase 5: bajar las plantillas y preparar la plantilla Linux.
+
+## Sesion 11 - 01-12-2026
+
+- Objetivo: volver a revisar la fase 4 con la página del profesor y hacer también los apartados que pone "solo si se acuerda en clase".
+- Acciones realizadas: Me faltaban dos explicaciones en la parte de los discos (la diferencia entre el disco del portátil y el VDI que ve Proxmox, y por qué `df -h` no enseña el espacio libre) y he cambiado la primera fila de la prueba de acceso para que sea iniciar sesión sin ACL. Después he hecho el apartado 1.4: he añadido un segundo disco virtual de 20 GB (`pve-datos.vdi`), lo he formateado en ext4 desde Proxmox y lo he dado de alta como `copias-disco`, solo para copias. Y el 3.3: he activado el firewall de Proxmox con tres reglas para el panel, el SSH y el ping desde la host-only.
+- Decisiones y motivos: Hago todos los apartados opcionales para tener la fase completa. Las copias pasarán a `copias-disco` porque así no están en el mismo disco virtual que el sistema. Antes de activar el firewall dejé abierta la consola de VirtualBox por si me quedaba sin acceso que ya me pasó una vez configurando un firewall en las prácticas y perdí el acceso al servidor de un cliente.
+- Pruebas y resultados: El disco nuevo salió como `sdb` (lo reconocí por el tamaño). Después de crear `copias-disco` y de reiniciar el nodo, sigue montado en `/mnt/pve/copias-disco` y activo. Con el firewall activado, el panel, el SSH y el ping funcionan y el puerto 111 sale cerrado desde Debian aunque en el nodo esté escuchando.
+- Documentos o evidencias: [Fase 4 en VirtualBox](03-instalacion-proxmox.md#6-repositorios-y-almacenamiento); pve-disco2-*.txt, pve-firewall-*.txt y las capturas disco2_*.png y firewall_*.png en evidencias/virtualbox/.
+- Incidencias y solucion o estado pendiente: En la regla del ping puse la red en Destino en vez de en Origen, lo vi en `cluster.fw` y lo cambié. Al probar el firewall con el puerto 3128 salía abierto, porque Proxmox deja abiertos para la red local los puertos de administración; lo repetí con el 111. Sigue pendiente elegir el servicio ASO.
 - Siguiente paso: Empezar la fase 5: bajar las plantillas y preparar la plantilla Linux.
 
 Anadir una entrada con esta estructura en cada sesion. El historial de

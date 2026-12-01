@@ -1,0 +1,6 @@
+Status: disabled/running
+
+sin cluster.fw
+
+### prueba puerto 3128 desde Debian
+ABIERTO

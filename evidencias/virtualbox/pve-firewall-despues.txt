@@ -1,0 +1,41 @@
+Status: enabled/running
+
+[OPTIONS]
+
+enable: 1
+
+[RULES]
+
+IN ACCEPT -source 192.168.20.0/24 -p icmp -log nolog # Ping desde la host-only
+IN ACCEPT -source 192.168.20.0/24 -p tcp -dport 22 -log nolog # SSH desde la host-only
+IN ACCEPT -source 192.168.20.0/24 -p tcp -dport 8006 -log nolog # Panel desde la host-only
+
+
+### red local que Proxmox deja administrar
+local hostname: pve-pico
+local IP address: 192.168.20.10
+network auto detect: 192.168.20.0/24
+using detected local_network: 192.168.20.0/24
+
+### puertos escuchando en el nodo
+LISTEN 0      4096         0.0.0.0:111       0.0.0.0:*    users:(("rpcbind",pid=578,fd=4),("systemd",pid=1,fd=43))                                                                                 
+LISTEN 0      128          0.0.0.0:22        0.0.0.0:*    users:(("sshd",pid=860,fd=6))                                                                                                            
+LISTEN 0      4096               *:8006            *:*    users:(("pveproxy worker",pid=1085,fd=6),("pveproxy worker",pid=1084,fd=6),("pveproxy worker",pid=1083,fd=6),("pveproxy",pid=1082,fd=6)) 
+LISTEN 0      4096               *:3128            *:*    users:(("spiceproxy work",pid=1092,fd=6),("spiceproxy",pid=1091,fd=6))                                                                   
+LISTEN 0      4096            [::]:111          [::]:*    users:(("rpcbind",pid=578,fd=6),("systemd",pid=1,fd=45))                                                                                 
+LISTEN 0      128             [::]:22           [::]:*    users:(("sshd",pid=860,fd=7))                                                                                                            
+
+### ping
+PING 192.168.20.10 (192.168.20.10) 56(84) bytes of data.
+64 bytes from 192.168.20.10: icmp_seq=1 ttl=64 time=0.270 ms
+64 bytes from 192.168.20.10: icmp_seq=2 ttl=64 time=1.99 ms
+64 bytes from 192.168.20.10: icmp_seq=3 ttl=64 time=1.11 ms
+
+--- 192.168.20.10 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2024ms
+rtt min/avg/max/mdev = 0.270/1.123/1.993/0.703 ms
+
+puerto 8006 desde Debian: ABIERTO
+puerto 22 desde Debian: ABIERTO
+puerto 3128 desde Debian: ABIERTO
+puerto 111 desde Debian: CERRADO
